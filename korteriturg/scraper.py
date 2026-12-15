@@ -36,7 +36,7 @@ LISTING_FIELDS = ["listing_id", "dev_id", "piirkond", "tube", "pind", "korrus", 
                   "eur_m2", "url", "esmakordselt", "viimati", "aktiivne"]
 EVENT_FIELDS = ["kuupaev", "tyyp", "listing_id", "dev_id", "piirkond", "tube", "pind",
                 "korrus", "vana_hind", "uus_hind", "muutus", "muutus_pct", "url"]
-DEV_FIELDS = ["dev_id", "nimi", "arendaja", "asukoht", "piirkond", "url", "viimati"]
+DEV_FIELDS = ["dev_id", "nimi", "arendaja", "asukoht", "piirkond", "url", "koduleht", "viimati"]
 DAY_FIELDS = ["kuupaev", "dev_id", "vabu", "min_hind", "max_hind", "kesk_eur_m2", "mediaan_eur_m2"]
 
 
@@ -94,6 +94,12 @@ def parse_list(html: str) -> list[dict]:
             "url": a["href"],
         })
     return out
+
+
+def parse_homepage(html: str) -> str:
+    """Arenduse kodulehe aadress kv.ee arenduse lehelt (ilma utm-parameetriteta)."""
+    a = BeautifulSoup(html, "html.parser").select_one("a[data-dev-link]")
+    return re.sub(r"[?&]utm_[^#]*$", "", a["href"]).rstrip("/") if a and a.get("href") else ""
 
 
 def parse_development(html: str) -> tuple[str, list[dict]]:
@@ -195,8 +201,10 @@ def collect(fetch_fn=fetch, pause_fn=pause, log=print):
     ok_devs: set[str] = set()
     for d in devs.values():
         try:
-            asukoht, units = parse_development(fetch_fn(d["url"]))
+            html = fetch_fn(d["url"])
+            asukoht, units = parse_development(html)
             d["asukoht"] = asukoht
+            d["koduleht"] = parse_homepage(html)
             units_by_dev[d["dev_id"]] = units
             ok_devs.add(d["dev_id"])
         except Exception as e:  # noqa: BLE001

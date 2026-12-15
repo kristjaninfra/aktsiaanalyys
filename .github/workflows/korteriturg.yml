@@ -15,16 +15,22 @@ concurrency:
 jobs:
   scrape:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install requests beautifulsoup4
-      - name: Kogu hinnad
+      - run: pip install requests beautifulsoup4 playwright
+      - run: python -m playwright install --with-deps chromium
+      - name: kv.ee hinnad
         working-directory: korteriturg
         run: python scraper.py
+        continue-on-error: true
+      - name: Arendajate kodulehed
+        working-directory: korteriturg
+        run: python arendajad.py
+        continue-on-error: true
       - name: Salvesta andmed
         run: |
           git config user.name "hinnajalgija"
