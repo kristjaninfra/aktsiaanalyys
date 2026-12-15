@@ -63,7 +63,7 @@ SITES = [
     dict(id="kvindi", nimi="Kvindi Kodud", arendaja="Dorpat Kinnisvara", piirkond="Tartumaa", kv="8265",
          url="https://kvindikodud.ee/hinnad-ja-plaanid/"),
     dict(id="roosipark", nimi="Raadi Roosipark", arendaja="Pindi Kinnisvara", piirkond="Tartumaa", kv="8156",
-         url="https://www.roosipark.ee"),
+         url="https://roosipark.ee"),
     dict(id="aedlinna", nimi="Aedlinna Kodud", arendaja="Domus Kinnisvara", piirkond="Tartumaa", kv="8697",
          url="https://aedlinna-kodud.bigshh.ee"),
     dict(id="kiviresidentsid", nimi="Kivi Residentsid", arendaja="Domus Kinnisvara", piirkond="Tartumaa", kv="8696",
@@ -244,11 +244,44 @@ def _infer_cols(rows: list[list]) -> dict[str, int]:
         joined = " ".join(vals)
         if "pind" not in cols and sum("m²" in v or "m2" in v for v in vals) > len(vals) / 2:
             cols["pind"] = i
-        elif "hind" not in cols and sum("€" in v or _status(v) for v in vals) > len(vals) / 2:
+        elif "hind" not in cols and sum(bool("€" in v or _status(v)) for v in vals) > len(vals) / 2:
             cols["hind"] = i
         elif "korter" not in cols and i == 0 and joined:
             cols["korter"] = i
     return cols
+
+
+def _pind_is_number_col(body, cols) -> bool:
+    """Kas „pinna“ veerg on tegelikult järjekorra-/korterinumber (1, 2, 3 …)?"""
+    i = cols.get("pind")
+    if i is None:
+        return False
+    vals = [_num(_txt(r[i])) for r in body if i < len(r)]
+    vals = [v for v in vals if v is not None]
+    if len(vals) < 3:
+        return False
+    k = cols.get("korter", 0)
+    same = sum(1 for r in body if i < len(r) and k < len(r) and _num(_txt(r[i])) == _num(_txt(r[k])))
+    ints = sum(1 for v in vals if v == int(v))
+    if k != i and same > len(body) / 2:
+        return True
+    # ainult täisarvud ja veerg on esimene/korteri veerg → pigem number kui pind
+    return ints == len(vals) and i == k
+
+
+def _guess_pind_col(body, cols):
+    """Vali veerg, kus väärtused on enamasti kümnendmurrud vahemikus 15–400 m²."""
+    used = {v for k, v in cols.items() if k != "pind"} | {cols.get("pind")}
+    best, best_score = None, 0
+    n = max(len(r) for r in body)
+    for i in range(n):
+        if i in used:
+            continue
+        vals = [_txt(r[i]) for r in body if i < len(r)]
+        score = sum(1 for v in vals if re.fullmatch(r"\d{2,3}[.,]\d{1,2}(\s*m²)?", v) and 15 <= (_num(v) or 0) <= 400)
+        if score > best_score:
+            best, best_score = i, score
+    return best if best_score > len(body) / 2 else None
 
 
 def parse_units(html: str) -> list[dict]:
@@ -282,6 +315,13 @@ def parse_units(html: str) -> list[dict]:
                 if t and not re.search(r"vab|korterid|hinnad|plaanid|müü|^\d", t, re.I):
                     maja_default = t[:60]
                     break
+        # kontroll: kui „pinna“ veerg on tegelikult korteri number, otsi teine veerg
+        if _pind_is_number_col(body, cols):
+            alt = _guess_pind_col(body, cols)
+            if alt is None:
+                continue
+            cols["pind"] = alt
+        table_units = []
         for ri, cells in enumerate(body):
             def cell(k):
                 i = cols.get(k)
@@ -303,13 +343,27 @@ def parse_units(html: str) -> list[dict]:
             tube = _num(_txt(cell("tube"))) if cell("tube") is not None else None
             korrus = _txt(cell("korrus")) if cell("korrus") is not None else ""
             tyyp = "äripind" if re.search(r"\b(ÄP|äri)", korter + " " + maja, re.I) else "korter"
-            units.append({
+            table_units.append({
                 "maja": maja, "korter": korter[:40] or str(ri + 1), "tyyp": tyyp, "korrus": korrus,
                 "tube": int(tube) if tube and tube < 15 else "", "pind": pind,
                 "hind": int(hind) if hind and staatus != "müüdud" else "",
                 "eur_m2": round(hind / pind) if hind and staatus != "müüdud" else "",
                 "staatus": staatus, "_rida": row_text[:120], "_tabel": ti,
             })
+        # sama tabeli sees peab korteri tunnus olema unikaalne
+        cnt: dict = {}
+        for u in table_units:
+            cnt[(u["maja"], u["korter"])] = cnt.get((u["maja"], u["korter"]), 0) + 1
+        seen_local: set = set()
+        for ri, u in enumerate(table_units):
+            if cnt[(u["maja"], u["korter"])] > 1:
+                u["korter"] = f"{u['korter']} / {u['korrus']} / {u['pind']}"[:60]
+            if (u["maja"], u["korter"]) in seen_local:
+                u["korter"] = f"{u['korter']} #{ri + 1}"
+            seen_local.add((u["maja"], u["korter"]))
+        units.extend(table_units)
+        if os.environ.get("ARENDAJAD_DEBUG") or __name__ == "__main__":
+            print(f"    tabel {ti}: {len(table_units)} rida, veerud {cols}, päis {headers[:9]}", flush=True)
     # sama korterinumber teises tabelis = teine maja
     seen_keys, out = {}, []
     for u in units:
