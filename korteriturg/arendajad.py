@@ -220,7 +220,9 @@ def _classify(headers: list[str]) -> dict[str, int]:
     cols: dict[str, int] = {}
     pind_rank = 99
     for i, h in enumerate(h.lower() for h in headers):
-        if "aadress" in h or h in ("maja", "hoone"):
+        if re.search(r"^äri(pind|ruum)", h):
+            cols.setdefault("korter", i)
+        elif "aadress" in h or h in ("maja", "hoone"):
             cols.setdefault("maja", i)
         elif "korrus" in h:
             cols.setdefault("korrus", i)
@@ -239,7 +241,7 @@ def _classify(headers: list[str]) -> dict[str, int]:
         elif re.search(r"pind|suurus|m²|m2", h):
             if pind_rank > 1:
                 cols["pind"], pind_rank = i, 1
-        elif re.search(r"korter|krt|^nr|tähis|boks", h):
+        elif re.search(r"korter|krt|^nr|^number|tähis|boks", h):
             cols.setdefault("korter", i)
     return cols
 
