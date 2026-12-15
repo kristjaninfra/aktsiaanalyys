@@ -1,0 +1,39 @@
+sait,nimi,arendaja,piirkond,url,leht,korteried,viimane_edu,viimane_katse,viga
+fooniks,Fööniks No6,BIGS H&H OÜ,Pärnumaa,https://bigs.ee/fooniksNO6,https://bigs.ee/fooniksNO6/hinnad-plaanid/,16,2026-12-15,2026-12-15,
+papiniidu,Papiniidu 50,Uus Maa Capital OÜ,Pärnumaa,https://avalon.ee/papiniidu-50,https://avalon.ee/papiniidu-50/hinnad-ja-plaanid/,32,2026-12-15,2026-12-15,
+bellevue,Pärnu Bellevue,Scandium Kinnisvara AS,Pärnumaa,https://www.parnubellevue.ee,https://www.parnubellevue.ee,0,,2026-12-15,korterite tabelit ei leitud
+riia60,Riia mnt 60,Creativestate OÜ,Pärnumaa,https://riia60.creativestate.ee,https://riia60.creativestate.ee,0,,2026-12-15,korterite tabelit ei leitud
+aviaatori,AVIAATORI kodud,Reterra Estate OÜ,Tartumaa,https://aviaatori.ee,https://aviaatori.reterra.ee/hinnad/,105,2026-12-15,2026-12-15,
+aedlinna,Aedlinna Kodud,Domus Kinnisvara,Tartumaa,https://aedlinna-kodud.bigshh.ee,https://aedlinna-kodud.bigs.ee/hinnad-plaanid/,9,2026-12-15,2026-12-15,
+allika,Allika arendus,UUS MAA,Tartumaa,https://allikaarendus.ee/hinnad-ja-plaanid/,https://allikaarendus.ee/hinnad-ja-plaanid/,6,2026-12-15,2026-12-15,
+erminurme,Erminurme,Merko Kodud,Tartumaa,https://merko.ee/kodud/erminurme/hinnad-ja-plaanid,,0,,2026-12-15,unsupported operand type(s) for +: 'int' and 'str'
+grandkvissental,Grand Kvissental,Domus Kinnisvara,Tartumaa,https://grandkvissental.domus.ee/hinnadplaanid/,https://grandkvissental.domus.ee/hinnadplaanid/,23,2026-12-15,2026-12-15,
+kaldatorn,Kalda Torn,Dorpat Kinnisvara,Tartumaa,https://kaldatorn.ee/hinnad-ja-plaanid/,https://kaldatorn.ee/hinnad-ja-plaanid/,183,2026-12-15,2026-12-15,
+kaldapesa,Kaldapesa kodud,UUS MAA,Tartumaa,https://www.kaldapesa.ee/hinnad-plaanid,https://www.kaldapesa.ee/hinnad-plaanid,36,2026-12-15,2026-12-15,
+kalevi,Kalevi,Livida,Tartumaa,https://kalevi.livida.ee,https://kalevi.livida.ee/hinnad-ja-plaanid/,53,2026-12-15,2026-12-15,
+kalevipoja,Kalevipoja kvartal,Domus Kinnisvara,Tartumaa,https://kalevipoja.ee/majad,https://kalevipoja.ee/majad,54,2026-12-15,2026-12-15,
+kiviresidentsid,Kivi Residentsid,Domus Kinnisvara,Tartumaa,https://kiviresidentsid.bigs.ee/hinnad-plaanid/,https://kiviresidentsid.bigs.ee/hinnad-plaanid/,9,2026-12-15,2026-12-15,
+kroonlehe,Kroonlehe,Dorpat Kinnisvara,Tartumaa,https://www.kroonlehe.ee,https://kroonlehe.ee/hinnad-ja-plaanid/,16,2026-12-15,2026-12-15,
+kukerpuu,Kukerpuu 6,Lunaras Kinnisvara OÜ,Tartumaa,https://kukerpuu.ee/plaanid-ja-hinnad,https://kukerpuu.ee/plaanid-ja-hinnad,28,2026-12-15,2026-12-15,
+kvindi,Kvindi Kodud,Dorpat Kinnisvara,Tartumaa,https://kvindikodud.ee/hinnad-ja-plaanid/,https://kvindikodud.ee/hinnad-ja-plaanid/,18,2026-12-15,2026-12-15,
+korveringi,Kõrveringi Kodud,UUS MAA,Tartumaa,https://korveringikodud.everaus.ee,,0,,2026-12-15,unsupported operand type(s) for +: 'int' and 'str'
+lai36c,Lai 36C Collection,UUS MAA,Tartumaa,https://lai36c.ee/korterid/,https://lai36c.ee/korterid/,14,2026-12-15,2026-12-15,
+leedri,Leedri,Merko Kodud,Tartumaa,https://merko.ee/leedri/koik-kodud-tabelina,,0,,2026-12-15,unsupported operand type(s) for +: 'int' and 'str'
+linnupargi,Linnupargi parklinnak,Domus Kinnisvara,Tartumaa,https://linnupargi.ee/hinnad-ja-plaanid/,https://linnupargi.ee/hinnad-ja-plaanid/,35,2026-12-15,2026-12-15,
+lounapargi,Lõunapargi kvartal,UUS MAA,Tartumaa,https://lounapargi.ee,https://lounapargi.ee/korterid/spektri-9/,22,2026-12-15,2026-12-15,
+n124,N124,UUS MAA,Tartumaa,https://www.n124.ee,https://n124.ee/korterid/,11,2026-12-15,2026-12-15,
+natuur,Natuur,Livida,Tartumaa,https://natuur.livida.ee,https://natuur.livida.ee/hinnad-ja-plaanid/,21,2026-12-15,2026-12-15,
+portathena,Port Athena,Kaarsilla Kinnisvara OÜ,Tartumaa,https://portathena.ee,https://portathena.ee/hinnadjaplaanid/,50,2026-12-15,2026-12-15,
+roosipark,Raadi Roosipark,Pindi Kinnisvara,Tartumaa,https://www.roosipark.ee,,0,,2026-12-15,"Page.goto: net::ERR_CERT_COMMON_NAME_INVALID at https://www.roosipark.ee/
+Call log:
+  - navigating to ""https://www.roosipark.ee/"", waiting until ""domcontentloaded""
+"
+raadiraja,Raadiraja kodud,Domus Kinnisvara,Tartumaa,https://www.raadiraja.ee/hinnad-ja-kodud/,https://www.raadiraja.ee/hinnad-ja-kodud/,153,2026-12-15,2026-12-15,
+raatuse,Raatuse Residentsid,Vallikraavi Kinnisvara AS,Tartumaa,https://www.vallikraavi.ee/raatuse,https://vallikraavi.ee/raatuse/house/raatuse-41/,32,2026-12-15,2026-12-15,
+radhaus,Radhaus,Livida,Tartumaa,https://radhaus.livida.ee,https://radhaus.livida.ee/hinnad-ja-plaanid/,38,2026-12-15,2026-12-15,
+resident,Resident,Livida,Tartumaa,https://resident.livida.ee,https://resident.livida.ee/hinnad-ja-plaanid/,20,2026-12-15,2026-12-15,
+riiakvartal,Riia kvartal,AS Colordia,Tartumaa,https://riiakvartal.ee,https://riiakvartal.ee/hinnad-ja-plaanid,259,2026-12-15,2026-12-15,
+roomukodud,Rõõmu Kodud,Domus Kinnisvara,Tartumaa,https://roomukodud.ee/hinnad-plaanid,https://roomukodud.ee/hinnad-plaanid,12,2026-12-15,2026-12-15,
+tahelennu,Tähelennu,Dorpat Kinnisvara,Tartumaa,https://tahelennu.ee/hinnad-ja-plaanid/,https://tahelennu.ee/hinnad-ja-plaanid/,31,2026-12-15,2026-12-15,
+ujula51,Ujula 51 Pargimajad,Eco Advice OÜ,Tartumaa,https://ujula51.ee,https://ujula51.ee,0,,2026-12-15,korterite tabelit ei leitud
+vonwahli,Von Wahli Residents,UUS MAA,Tartumaa,https://vonwahliresidents.ee/muugiinfo,https://vonwahliresidents.ee/plaanid/,37,2026-12-15,2026-12-15,
