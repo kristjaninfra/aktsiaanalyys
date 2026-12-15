@@ -100,7 +100,7 @@ def sfilt(df):
     """Arendajate lehtede andmed: lisa nimi/arendaja ja rakenda filtrid."""
     if df.empty:
         return df
-    df = df.join(site_info[["nimi", "arendaja"]], on="sait")
+    df = df.join(site_info[["nimi", "arendaja"] + ([] if "piirkond" in df else ["piirkond"])], on="sait")
     if region and region != "Kõik":
         df = df[df["piirkond"] == region]
     if pick_dev:
