@@ -29,6 +29,7 @@ from scraper import HEADERS, append_csv, read_csv, write_csv
 # SAIDID
 # url  = hinnaleht (kui teada); kui seal tabelit pole, otsitakse lehe linkidest
 #        („hinnad“, „korterid“, „plaanid“, „müügiinfo“ …) kuni 6 alamlehte.
+# alt  = varuaadressid, kui url ei avane või sealt korterite tabelit ei leita
 # kv   = kv.ee arenduse ID (seob kv.ee andmetega)
 # Uue arenduse lisamiseks lisa siia üks rida.
 # ---------------------------------------------------------------------------
@@ -63,7 +64,7 @@ SITES = [
     dict(id="kvindi", nimi="Kvindi Kodud", arendaja="Dorpat Kinnisvara", piirkond="Tartumaa", kv="8265",
          url="https://kvindikodud.ee/hinnad-ja-plaanid/"),
     dict(id="roosipark", nimi="Raadi Roosipark", arendaja="Pindi Kinnisvara", piirkond="Tartumaa", kv="8156",
-         url="https://www.roosipark.ee"),
+         url="https://roosipark.ee"),
     dict(id="aedlinna", nimi="Aedlinna Kodud", arendaja="Domus Kinnisvara", piirkond="Tartumaa", kv="8697",
          url="https://aedlinna-kodud.bigshh.ee"),
     dict(id="kiviresidentsid", nimi="Kivi Residentsid", arendaja="Domus Kinnisvara", piirkond="Tartumaa", kv="8696",
@@ -94,6 +95,10 @@ SITES = [
          url="https://riiakvartal.ee"),
     dict(id="ujula51", nimi="Ujula 51 Pargimajad", arendaja="Eco Advice OÜ", piirkond="Tartumaa", kv="8583",
          url="https://ujula51.ee"),
+    dict(id="linakvartal", nimi="Lina Kvartal", arendaja="teadmata", piirkond="Tartumaa", kv="",
+         url="https://linakvartal.ee/"),
+    dict(id="uuskarlowa", nimi="Uus-Karlowa", arendaja="Merko Kodud", piirkond="Tartumaa", kv="",
+         url="https://merko.ee/uus-karlowa/koik-kodud-tabelina", alt=["https://merko.ee/uus-karlowa/"]),
     dict(id="vonwahli", nimi="Von Wahli Residents", arendaja="UUS MAA", piirkond="Tartumaa", kv="8236",
          url="https://vonwahliresidents.ee/muugiinfo"),
     # --- Pärnumaa ---
@@ -103,6 +108,8 @@ SITES = [
          url="https://bigs.ee/fooniksNO6"),
     dict(id="papiniidu", nimi="Papiniidu 50", arendaja="Uus Maa Capital OÜ", piirkond="Pärnumaa", kv="8460",
          url="https://avalon.ee/papiniidu-50"),
+    dict(id="promenaadi", nimi="Promenaadi kvartal", arendaja="Heinzbau", piirkond="Pärnumaa", kv="",
+         url="https://parnupromenaadi.ee/pakkumised/", alt=["https://parnupromenaadi.ee/"]),
     dict(id="bellevue", nimi="Pärnu Bellevue", arendaja="Scandium Kinnisvara AS", piirkond="Pärnumaa", kv="7771",
          url="https://www.parnubellevue.ee"),
 ]
@@ -139,13 +146,15 @@ class Browser:
         if self.browser:
             page = self.ctx.new_page()
             try:
-                page.goto(url, wait_until="domcontentloaded", timeout=45000)
+                resp = page.goto(url, wait_until="domcontentloaded", timeout=30000)
+                if resp is not None and resp.status >= 400:
+                    raise RuntimeError(f"HTTP {resp.status}")
                 try:
-                    page.wait_for_load_state("networkidle", timeout=15000)
+                    page.wait_for_load_state("networkidle", timeout=8000)
                 except Exception:  # noqa: BLE001
                     pass
-                # oota, kuni „Laen…“ kaob või tabel ilmub
-                for _ in range(10):
+                # oota kuni 5 s, kas tabel ilmub (JS-iga laetavad nimekirjad)
+                for _ in range(5):
                     if page.locator("table tr").count() > 2:
                         break
                     page.wait_for_timeout(1000)
@@ -244,11 +253,44 @@ def _infer_cols(rows: list[list]) -> dict[str, int]:
         joined = " ".join(vals)
         if "pind" not in cols and sum("m²" in v or "m2" in v for v in vals) > len(vals) / 2:
             cols["pind"] = i
-        elif "hind" not in cols and sum("€" in v or _status(v) for v in vals) > len(vals) / 2:
+        elif "hind" not in cols and sum(bool("€" in v or _status(v)) for v in vals) > len(vals) / 2:
             cols["hind"] = i
         elif "korter" not in cols and i == 0 and joined:
             cols["korter"] = i
     return cols
+
+
+def _pind_is_number_col(body, cols) -> bool:
+    """Kas „pinna“ veerg on tegelikult järjekorra-/korterinumber (1, 2, 3 …)?"""
+    i = cols.get("pind")
+    if i is None:
+        return False
+    vals = [_num(_txt(r[i])) for r in body if i < len(r)]
+    vals = [v for v in vals if v is not None]
+    if len(vals) < 3:
+        return False
+    k = cols.get("korter", 0)
+    same = sum(1 for r in body if i < len(r) and k < len(r) and _num(_txt(r[i])) == _num(_txt(r[k])))
+    ints = sum(1 for v in vals if v == int(v))
+    if k != i and same > len(body) / 2:
+        return True
+    # ainult täisarvud ja veerg on esimene/korteri veerg → pigem number kui pind
+    return ints == len(vals) and i == k
+
+
+def _guess_pind_col(body, cols):
+    """Vali veerg, kus väärtused on enamasti kümnendmurrud vahemikus 15–400 m²."""
+    used = {v for k, v in cols.items() if k != "pind"} | {cols.get("pind")}
+    best, best_score = None, 0
+    n = max(len(r) for r in body)
+    for i in range(n):
+        if i in used:
+            continue
+        vals = [_txt(r[i]) for r in body if i < len(r)]
+        score = sum(1 for v in vals if re.fullmatch(r"\d{2,3}[.,]\d{1,2}(\s*m²)?", v) and 15 <= (_num(v) or 0) <= 400)
+        if score > best_score:
+            best, best_score = i, score
+    return best if best_score > len(body) / 2 else None
 
 
 def parse_units(html: str) -> list[dict]:
@@ -282,6 +324,13 @@ def parse_units(html: str) -> list[dict]:
                 if t and not re.search(r"vab|korterid|hinnad|plaanid|müü|^\d", t, re.I):
                     maja_default = t[:60]
                     break
+        # kontroll: kui „pinna“ veerg on tegelikult korteri number, otsi teine veerg
+        if _pind_is_number_col(body, cols):
+            alt = _guess_pind_col(body, cols)
+            if alt is None:
+                continue
+            cols["pind"] = alt
+        table_units = []
         for ri, cells in enumerate(body):
             def cell(k):
                 i = cols.get(k)
@@ -303,13 +352,27 @@ def parse_units(html: str) -> list[dict]:
             tube = _num(_txt(cell("tube"))) if cell("tube") is not None else None
             korrus = _txt(cell("korrus")) if cell("korrus") is not None else ""
             tyyp = "äripind" if re.search(r"\b(ÄP|äri)", korter + " " + maja, re.I) else "korter"
-            units.append({
+            table_units.append({
                 "maja": maja, "korter": korter[:40] or str(ri + 1), "tyyp": tyyp, "korrus": korrus,
                 "tube": int(tube) if tube and tube < 15 else "", "pind": pind,
                 "hind": int(hind) if hind and staatus != "müüdud" else "",
                 "eur_m2": round(hind / pind) if hind and staatus != "müüdud" else "",
                 "staatus": staatus, "_rida": row_text[:120], "_tabel": ti,
             })
+        # sama tabeli sees peab korteri tunnus olema unikaalne
+        cnt: dict = {}
+        for u in table_units:
+            cnt[(u["maja"], u["korter"])] = cnt.get((u["maja"], u["korter"]), 0) + 1
+        seen_local: set = set()
+        for ri, u in enumerate(table_units):
+            if cnt[(u["maja"], u["korter"])] > 1:
+                u["korter"] = f"{u['korter']} / {u['korrus']} / {u['pind']}"[:60]
+            if (u["maja"], u["korter"]) in seen_local:
+                u["korter"] = f"{u['korter']} #{ri + 1}"
+            seen_local.add((u["maja"], u["korter"]))
+        units.extend(table_units)
+        if os.environ.get("ARENDAJAD_DEBUG") or __name__ == "__main__":
+            print(f"    tabel {ti}: {len(table_units)} rida, veerud {cols}, päis {headers[:9]}", flush=True)
     # sama korterinumber teises tabelis = teine maja
     seen_keys, out = {}, []
     for u in units:
@@ -340,16 +403,34 @@ def candidate_links(html: str, base: str) -> list[str]:
         if LINK_WORDS.search(href) or LINK_WORDS.search(_txt(a)):
             if href.rstrip("/") != base.rstrip("/") and href not in out:
                 out.append(href)
-    return out[:6]
+    return out[:4]
+
+
+SITE_BUDGET_S = 90  # ühe saidi peale kulub kõige rohkem nii palju aega
 
 
 def scrape_site(site: dict, browser: Browser, log=print) -> tuple[str, list[dict]]:
     """Tagastab (kasutatud url, korterid). Kui hinnalehel tabelit pole, proovib linke."""
-    html = browser.get(site["url"])
-    units = parse_units(html)
-    if units:
-        return site["url"], units
-    for link in candidate_links(html, site["url"]):
+    import time
+    t0 = time.monotonic()
+    html, start, last_err = "", site["url"], None
+    for url in [site["url"], *site.get("alt", [])]:
+        try:
+            page_html = browser.get(url)
+        except Exception as e:  # noqa: BLE001
+            last_err = e
+            continue
+        units = parse_units(page_html)
+        if units:
+            return url, units
+        if not html:  # esimene avanenud leht – sealt otsitakse linke
+            html, start = page_html, url
+    if not html and last_err:
+        raise last_err
+    for link in candidate_links(html, start):
+        if time.monotonic() - t0 > SITE_BUDGET_S:
+            log(f"  {site['id']}: ajapiir täis, ülejäänud lingid jäävad proovimata")
+            break
         try:
             u = parse_units(browser.get(link))
         except Exception as e:  # noqa: BLE001
@@ -449,17 +530,25 @@ def update(results: dict[str, tuple[str, list[dict]]], errors: dict[str, str], t
     return events
 
 
+TOTAL_BUDGET_S = 20 * 60  # pärast seda uusi saite ei alustata, loetu salvestatakse
+
+
 def main(only: list[str] | None = None):
+    import time
+    t0 = time.monotonic()
     browser = Browser()
     results, errors = {}, {}
     try:
         for s in SITES:
             if only and s["id"] not in only:
                 continue
+            if time.monotonic() - t0 > TOTAL_BUDGET_S:
+                print(f"Üldine ajapiir täis – {s['nimi']} ja järgmised jäävad seekord vahele.", flush=True)
+                break
             try:
                 url, units = scrape_site(s, browser)
                 results[s["id"]] = (url, units)
-                print(f"{s['nimi']:<25} {len(units):>3} korterit  {url}")
+                print(f"{s['nimi']:<25} {len(units):>3} korterit  {url}", flush=True)
             except Exception as e:  # noqa: BLE001
                 errors[s["id"]] = str(e)[:200]
                 print(f"{s['nimi']:<25} VIGA {e}")

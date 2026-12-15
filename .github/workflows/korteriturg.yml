@@ -21,17 +21,17 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      # kv.ee lükkab GitHubi serverite päringud tagasi (HTTP 403), seega kv.ee kogutakse
+      # kasutaja enda arvutist (start.command). Siin kogutakse arendajate kodulehed.
       - run: pip install requests beautifulsoup4 playwright
       - run: python -m playwright install --with-deps chromium
-      - name: kv.ee hinnad
-        working-directory: korteriturg
-        run: python scraper.py
-        continue-on-error: true
       - name: Arendajate kodulehed
         working-directory: korteriturg
-        run: python arendajad.py
+        run: python -u arendajad.py
         continue-on-error: true
+        timeout-minutes: 28
       - name: Salvesta andmed
+        if: always()
         run: |
           git config user.name "hinnajalgija"
           git config user.email "actions@users.noreply.github.com"

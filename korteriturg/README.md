@@ -10,10 +10,11 @@ Töölaud näitab, **kes ja millal hinda muutis**, mis müüdi ja mis lisandus.
 
 ## Kuidas see töötab
 
-1. **Kogumine** (`scraper.py`) – GitHub Actions käivitab selle iga päev ~06:17.
+1. **kv.ee** (`scraper.py`) – käivitub sinu arvutis, kui avad töölaua (`start.command`), kord päevas.
+   kv.ee lükkab GitHubi serverite päringud tagasi (HTTP 403), seepärast ei saa seda pilves teha.
    Loeb kv.ee uusarenduste nimekirja (Tartumaa, Pärnumaa), avab iga arenduse lehe ja salvestab iga korteri
-   (kuulutuse ID, tube, pind, korrus, hind, €/m²). Andmed salvestatakse kausta `data/` ja commititakse reposse.
-2. **Arendajate lehed** (`arendajad.py`) – avab iga arenduse hinnalehe brauseris (Playwright), leiab korterite
+   (kuulutuse ID, tube, pind, korrus, hind, €/m²). Ajalugu tekib ainult päevadel, mil töölaud avati.
+2. **Arendajate lehed** (`arendajad.py`) – GitHub Actions käivitab iga päev ~06:17 ja commitib andmed kausta `data/`. avab iga arenduse hinnalehe brauseris (Playwright), leiab korterite
    tabeli ja loeb veerud päise järgi (korter, korrus, tube, pind, hind, staatus). Kui antud lehel tabelit pole,
    proovib lehe linke („Hinnad“, „Korterid“, „Plaanid“, „Müügiinfo“).
 3. **Töölaud** (`app.py`) – topeltklõpsa `start.command` (esimesel korral paremklõps → Open). Tõmbab värsked
@@ -56,9 +57,8 @@ python arendajad.py <id>     # näitab leitud korterid, andmeid ei salvesta
 
 ## Piirangud
 
-- Arendajate lehtedest on testitud 14 (umbes 600 korterit). Ülejäänud ~20 lehte (nt Livida, Port Athena, Pärnu
-  arendused) kontrollib esimene päris käivitus – tulemust näeb vahekaardil „Jälgitavad lehed“. Lehed, kus korterid
-  on ainult pildil või interaktiivsel plaanil, vajavad eraldi lahendust.
+- Esimesel päris käivitusel (15.12.2026) loeti 28 arendaja lehte 35-st, ~1100 korterit. Ei õnnestunud:
+  Pärnu Bellevue, Riia mnt 60, Ujula 51 (korterite tabelit pole) ja Raadi Roosipark (vigane turvasertifikaat).
 - Kui arendaja muudab lehe ülesehitust, võib selle lehe lugemine katkeda (näha „Jälgitavad lehed“ all).
 - Hinda ei näidata müüdud korteril – siis jääb alles viimane teadaolev hind.
 - „Arendaja“ on kv.ee kaardil näidatud nimi – vahel on see maakler (nt Pindi, Domus), mitte arendaja ise.
