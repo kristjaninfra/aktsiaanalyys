@@ -139,13 +139,13 @@ class Browser:
         if self.browser:
             page = self.ctx.new_page()
             try:
-                page.goto(url, wait_until="domcontentloaded", timeout=45000)
+                page.goto(url, wait_until="domcontentloaded", timeout=30000)
                 try:
-                    page.wait_for_load_state("networkidle", timeout=15000)
+                    page.wait_for_load_state("networkidle", timeout=8000)
                 except Exception:  # noqa: BLE001
                     pass
-                # oota, kuni „Laen…“ kaob või tabel ilmub
-                for _ in range(10):
+                # oota kuni 5 s, kas tabel ilmub (JS-iga laetavad nimekirjad)
+                for _ in range(5):
                     if page.locator("table tr").count() > 2:
                         break
                     page.wait_for_timeout(1000)
@@ -340,16 +340,24 @@ def candidate_links(html: str, base: str) -> list[str]:
         if LINK_WORDS.search(href) or LINK_WORDS.search(_txt(a)):
             if href.rstrip("/") != base.rstrip("/") and href not in out:
                 out.append(href)
-    return out[:6]
+    return out[:4]
+
+
+SITE_BUDGET_S = 90  # ühe saidi peale kulub kõige rohkem nii palju aega
 
 
 def scrape_site(site: dict, browser: Browser, log=print) -> tuple[str, list[dict]]:
     """Tagastab (kasutatud url, korterid). Kui hinnalehel tabelit pole, proovib linke."""
+    import time
+    t0 = time.monotonic()
     html = browser.get(site["url"])
     units = parse_units(html)
     if units:
         return site["url"], units
     for link in candidate_links(html, site["url"]):
+        if time.monotonic() - t0 > SITE_BUDGET_S:
+            log(f"  {site['id']}: ajapiir täis, ülejäänud lingid jäävad proovimata")
+            break
         try:
             u = parse_units(browser.get(link))
         except Exception as e:  # noqa: BLE001
@@ -449,17 +457,25 @@ def update(results: dict[str, tuple[str, list[dict]]], errors: dict[str, str], t
     return events
 
 
+TOTAL_BUDGET_S = 20 * 60  # pärast seda uusi saite ei alustata, loetu salvestatakse
+
+
 def main(only: list[str] | None = None):
+    import time
+    t0 = time.monotonic()
     browser = Browser()
     results, errors = {}, {}
     try:
         for s in SITES:
             if only and s["id"] not in only:
                 continue
+            if time.monotonic() - t0 > TOTAL_BUDGET_S:
+                print(f"Üldine ajapiir täis – {s['nimi']} ja järgmised jäävad seekord vahele.", flush=True)
+                break
             try:
                 url, units = scrape_site(s, browser)
                 results[s["id"]] = (url, units)
-                print(f"{s['nimi']:<25} {len(units):>3} korterit  {url}")
+                print(f"{s['nimi']:<25} {len(units):>3} korterit  {url}", flush=True)
             except Exception as e:  # noqa: BLE001
                 errors[s["id"]] = str(e)[:200]
                 print(f"{s['nimi']:<25} VIGA {e}")
