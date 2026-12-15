@@ -108,6 +108,8 @@ SITES = [
          url="https://bigs.ee/fooniksNO6"),
     dict(id="papiniidu", nimi="Papiniidu 50", arendaja="Uus Maa Capital OÜ", piirkond="Pärnumaa", kv="8460",
          url="https://avalon.ee/papiniidu-50"),
+    dict(id="promenaadi", nimi="Promenaadi kvartal", arendaja="Heinzbau", piirkond="Pärnumaa", kv="",
+         url="https://parnupromenaadi.ee/pakkumised/", alt=["https://parnupromenaadi.ee/"]),
     dict(id="bellevue", nimi="Pärnu Bellevue", arendaja="Scandium Kinnisvara AS", piirkond="Pärnumaa", kv="7771",
          url="https://www.parnubellevue.ee"),
 ]
