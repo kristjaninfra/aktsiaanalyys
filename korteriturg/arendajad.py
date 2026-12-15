@@ -29,6 +29,7 @@ from scraper import HEADERS, append_csv, read_csv, write_csv
 # SAIDID
 # url  = hinnaleht (kui teada); kui seal tabelit pole, otsitakse lehe linkidest
 #        („hinnad“, „korterid“, „plaanid“, „müügiinfo“ …) kuni 6 alamlehte.
+# alt  = varuaadressid, kui url ei avane või sealt korterite tabelit ei leita
 # kv   = kv.ee arenduse ID (seob kv.ee andmetega)
 # Uue arenduse lisamiseks lisa siia üks rida.
 # ---------------------------------------------------------------------------
@@ -94,6 +95,10 @@ SITES = [
          url="https://riiakvartal.ee"),
     dict(id="ujula51", nimi="Ujula 51 Pargimajad", arendaja="Eco Advice OÜ", piirkond="Tartumaa", kv="8583",
          url="https://ujula51.ee"),
+    dict(id="linakvartal", nimi="Lina Kvartal", arendaja="teadmata", piirkond="Tartumaa", kv="",
+         url="https://linakvartal.ee/"),
+    dict(id="uuskarlowa", nimi="Uus-Karlowa", arendaja="Merko Kodud", piirkond="Tartumaa", kv="",
+         url="https://merko.ee/uus-karlowa/koik-kodud-tabelina", alt=["https://merko.ee/uus-karlowa/"]),
     dict(id="vonwahli", nimi="Von Wahli Residents", arendaja="UUS MAA", piirkond="Tartumaa", kv="8236",
          url="https://vonwahliresidents.ee/muugiinfo"),
     # --- Pärnumaa ---
@@ -139,7 +144,9 @@ class Browser:
         if self.browser:
             page = self.ctx.new_page()
             try:
-                page.goto(url, wait_until="domcontentloaded", timeout=30000)
+                resp = page.goto(url, wait_until="domcontentloaded", timeout=30000)
+                if resp is not None and resp.status >= 400:
+                    raise RuntimeError(f"HTTP {resp.status}")
                 try:
                     page.wait_for_load_state("networkidle", timeout=8000)
                 except Exception:  # noqa: BLE001
@@ -404,11 +411,21 @@ def scrape_site(site: dict, browser: Browser, log=print) -> tuple[str, list[dict
     """Tagastab (kasutatud url, korterid). Kui hinnalehel tabelit pole, proovib linke."""
     import time
     t0 = time.monotonic()
-    html = browser.get(site["url"])
-    units = parse_units(html)
-    if units:
-        return site["url"], units
-    for link in candidate_links(html, site["url"]):
+    html, start, last_err = "", site["url"], None
+    for url in [site["url"], *site.get("alt", [])]:
+        try:
+            page_html = browser.get(url)
+        except Exception as e:  # noqa: BLE001
+            last_err = e
+            continue
+        units = parse_units(page_html)
+        if units:
+            return url, units
+        if not html:  # esimene avanenud leht – sealt otsitakse linke
+            html, start = page_html, url
+    if not html and last_err:
+        raise last_err
+    for link in candidate_links(html, start):
         if time.monotonic() - t0 > SITE_BUDGET_S:
             log(f"  {site['id']}: ajapiir täis, ülejäänud lingid jäävad proovimata")
             break
