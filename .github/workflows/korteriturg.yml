@@ -1,0 +1,40 @@
+name: Uusarenduste hinnad (igapäevane)
+
+on:
+  schedule:
+    - cron: "17 4 * * *"   # iga päev ~06:17 Eesti aja järgi
+  workflow_dispatch:        # käsitsi käivitamine Actions vahelehelt
+
+permissions:
+  contents: write
+
+concurrency:
+  group: korteriturg
+  cancel-in-progress: false
+
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests beautifulsoup4 playwright
+      - run: python -m playwright install --with-deps chromium
+      - name: kv.ee hinnad
+        working-directory: korteriturg
+        run: python scraper.py
+        continue-on-error: true
+      - name: Arendajate kodulehed
+        working-directory: korteriturg
+        run: python arendajad.py
+        continue-on-error: true
+      - name: Salvesta andmed
+        run: |
+          git config user.name "hinnajalgija"
+          git config user.email "actions@users.noreply.github.com"
+          git add korteriturg/data
+          git diff --cached --quiet || git commit -m "Hinnad $(date -u +%F)"
+          git push
