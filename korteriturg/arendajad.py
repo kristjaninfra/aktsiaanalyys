@@ -121,7 +121,10 @@ EVENT_FIELDS = ["kuupaev", "tyyp", "key", "sait", "piirkond", "maja", "korter", 
 DAY_FIELDS = ["kuupaev", "sait", "kokku", "vaba", "broneeritud", "myydud", "min_hind", "max_hind",
               "mediaan_eur_m2"]
 STATUS_FIELDS = ["sait", "nimi", "arendaja", "piirkond", "url", "leht", "korteried", "viimane_edu", "viimane_katse",
-                 "viga"]
+                 "viga", "parser", "baas"]
+# Tõsta, kui parseri muudatus muudab korterite võtmeid: siis loetakse saidi järgmine edukas
+# lugemine uueks algseisuks ja võtmete vahetusest ei teki valesid hinna-/eemaldamiskirjeid.
+PARSER_VERSION = "2"
 
 LINK_WORDS = re.compile(r"hind|korter|plaan|m[üu][üu]gi|kodud|vabad|apartment|price", re.I)
 
@@ -463,9 +466,14 @@ def update(results: dict[str, tuple[str, list[dict]]], errors: dict[str, str], t
                        "vana_staatus": vana_st, "uus_staatus": uus_st})
 
     ok_sites = {sid for sid, (_, units) in results.items() if units}
+    status = {r["sait"]: r for r in read_csv("saidid_olek.csv")}
+    baseline = {sid for sid in ok_sites if status.get(sid, {}).get("parser") != PARSER_VERSION}
+    for key in [k for k, r in state.items() if r["sait"] in baseline]:
+        del state[key]
     seen = set()
     for sid in ok_sites:
         _, units = results[sid]
+        quiet = sid in baseline  # algseis: kirjeid ei tehta
         for u in units:
             key = f"{sid}|{u['maja']}|{u['korter']}"
             u = {k: v for k, v in u.items() if not k.startswith("_")}
@@ -473,7 +481,8 @@ def update(results: dict[str, tuple[str, list[dict]]], errors: dict[str, str], t
             seen.add(key)
             old = state.get(key)
             if old is None:
-                ev("uus", u, uus_hind=u["hind"], uus_st=u["staatus"])
+                if not quiet:
+                    ev("uus", u, uus_hind=u["hind"], uus_st=u["staatus"])
                 state[key] = {**u, "esmakordselt": today}
             else:
                 if old.get("aktiivne") == "0":
@@ -514,7 +523,6 @@ def update(results: dict[str, tuple[str, list[dict]]], errors: dict[str, str], t
     day.sort(key=lambda r: (r["kuupaev"], r["sait"]))
     write_csv("saidid_paev.csv", day, DAY_FIELDS)
 
-    status = {r["sait"]: r for r in read_csv("saidid_olek.csv")}
     for sid, s in sites.items():
         if sid not in results and sid not in errors:
             continue
@@ -523,10 +531,14 @@ def update(results: dict[str, tuple[str, list[dict]]], errors: dict[str, str], t
         status[sid] = {"sait": sid, "nimi": s["nimi"], "arendaja": s["arendaja"], "piirkond": s["piirkond"],
                        "url": s["url"], "leht": url or prev.get("leht", ""), "korteried": len(units),
                        "viimane_edu": today if units else prev.get("viimane_edu", ""), "viimane_katse": today,
-                       "viga": errors.get(sid, "" if units else "korterite tabelit ei leitud")}
+                       "viga": errors.get(sid, "" if units else "korterite tabelit ei leitud"),
+                       "parser": PARSER_VERSION if units else prev.get("parser", ""),
+                       "baas": today if sid in baseline else prev.get("baas", "")}
     write_csv("saidid_olek.csv", sorted(status.values(), key=lambda r: (r["piirkond"], r["nimi"])), STATUS_FIELDS)
 
     c = {t: sum(e["tyyp"] == t for e in events) for t in ("uus", "hind", "staatus", "eemaldatud")}
+    if baseline:
+        log(f"algseis (parser v{PARSER_VERSION}): {', '.join(sorted(baseline))}")
     log(f"{today}: {len(ok_sites)}/{len(results) + len(errors)} saiti loetud | "
         + ", ".join(f"{k}: {v}" for k, v in c.items()))
     return events

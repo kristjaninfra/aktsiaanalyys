@@ -37,6 +37,10 @@ def load():
     for df in (events, days, s_events, s_days):
         if not df.empty:
             df["kuupaev"] = pd.to_datetime(df["kuupaev"])
+    # saidi algseisu päeval ja varem (nt parseri muudatuse järel) tekkinud kirjed pole turu muutused
+    if not s_events.empty and "baas" in s_status:
+        baas = pd.to_datetime(s_status.set_index("sait")["baas"], errors="coerce")
+        s_events = s_events[~(s_events["kuupaev"] <= s_events["sait"].map(baas))]
     return devs, units, events, days, s_units, s_events, s_days, s_status
 
 
@@ -120,14 +124,23 @@ pc_all = pd.concat([
     pc.assign(allikas="kv.ee", korter="") if not pc.empty else pd.DataFrame(),
     spc.assign(allikas="koduleht", url=spc["sait"].map(site_info["url"])) if not spc.empty else pd.DataFrame(),
 ], ignore_index=True)
+s_act = sfilt(s_units[(s_units["aktiivne"] == 1) & (s_units["tyyp"].fillna("korter") == "korter")]) \
+    if not s_units.empty else s_units
+s_free = s_act[s_act["staatus"] == "vaba"] if not s_act.empty else s_act
+n_sites = s_act["sait"].nunique() if not s_act.empty else 0
 k = st.columns(6)
-k[0].metric("Müügis kortereid", f"{len(act):,}".replace(",", " "))
-k[1].metric("Arendusi", act["dev_id"].nunique() if not act.empty else 0)
+k[0].metric("Müügis kortereid", f"{len(act) + len(s_free):,}".replace(",", " "),
+            help=f"kv.ee kuulutused: {len(act)} · arendajate kodulehtedel vabu: {len(s_free)}")
+k[1].metric("Arendusi", (act["dev_id"].nunique() if not act.empty else 0) + n_sites,
+            help="kv.ee arendused + loetud arendajate kodulehed (võivad kattuda)")
 k[2].metric("Hinnalangusi", int((pc_all["muutus"] < 0).sum()) if not pc_all.empty else 0)
 k[3].metric("Hinnatõuse", int((pc_all["muutus"] > 0).sum()) if not pc_all.empty else 0)
-k[4].metric("Uusi / eemaldatud",
-            f"{int((ev['tyyp'] == 'uus').sum()) if not ev.empty else 0} / "
-            f"{int((ev['tyyp'] == 'eemaldatud').sum()) if not ev.empty else 0}")
+def n_type(df, t):
+    return int((df["tyyp"] == t).sum()) if not df.empty else 0
+
+
+k[4].metric("Uusi / eemaldatud", f"{n_type(ev, 'uus') + n_type(sev, 'uus')} / "
+                                 f"{n_type(ev, 'eemaldatud') + n_type(sev, 'eemaldatud')}")
 k[5].metric("Müüdud / broneeritud", f"{len(sold)} / {len(booked)}",
             help="Arendajate kodulehtedel perioodi jooksul müüdud või broneeritud staatuse saanud korterid")
 
@@ -140,6 +153,9 @@ def show_events(df, cols, names):
     if df.empty:
         st.caption("Muutusi pole.")
         return
+    df = df.copy()
+    if "tube" in df:
+        df["tube"] = pd.to_numeric(df["tube"], errors="coerce").map(lambda x: "" if pd.isna(x) else f"{x:g}")
     out = df.sort_values(["kuupaev", "muutus_pct"] if "muutus_pct" in cols else ["kuupaev"],
                          ascending=[False, True] if "muutus_pct" in cols else [False])[cols].rename(columns=names)
     st.dataframe(
